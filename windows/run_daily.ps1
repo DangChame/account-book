@@ -6,6 +6,13 @@ $log = "$HOME\.config\ledger\daily.log"
 $env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)  # claude 출력(UTF-8)을 daily.log에 그대로
 if (-not $env:ASIDE_CDP) { $env:ASIDE_CDP = "http://127.0.0.1:9222" }
+# 하루 한 번만. 05:15에 PC가 절전(모던 스탠바이)이면 실행을 놓친다 (2026-11-29 누락)
+# → 작업 스케줄러에 로그온·잠금해제 트리거도 걸어 두고, 오늘 이미 돌았으면 여기서 끝낸다
+$mark = "$HOME\.config\ledger\last_run.txt"
+$today = Get-Date -Format 'yyyy-MM-dd'
+if ((Test-Path $mark) -and ((Get-Content $mark -Raw).Trim() -eq $today)) { exit 0 }
+if ((Get-Date).Hour -lt 5) { exit 0 }  # 새벽 5시 전 잠금해제는 무시 (05:15 정규 실행에 맡김)
+[IO.File]::WriteAllText($mark, $today)
 "==== $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Out-File -Append -Encoding utf8 $log
 # Aside가 업데이트 등으로 디버깅 포트 없이 다시 켜져 있으면 포트를 붙여 다시 켠다 (2026-11-19: 이것 때문에 수집 실패)
 # 포트는 열려 있는데 응답이 멈춘 경우도 있다 (2026-11-22) → 실제로 붙어 보고 안 되면 다시 켠다
