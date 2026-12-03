@@ -268,6 +268,20 @@ async function kbmail() {
       }
       if (page >= (j.lastPage || 1)) break;
     }
+    // 네이버 검색 색인이 늦어 최근 메일이 검색에 안 나올 때가 있다 (2026-12-03: 12/2 밤 카드 문자 누락)
+    // → 전체 메일 최신 목록 3쪽도 훑어서 제목이 맞는 걸 더한다
+    const seen = new Set(out.map(m => m.mailSN));
+    for (let page = 1; page <= 3; page++) {
+      const r = await fetch('/json/list/?page=' + page + '&sortField=1&sortType=0&folderSN=-1&type=', { method: 'POST', credentials: 'include' });
+      const j = await r.json();
+      for (const m of (j.mailData || []).filter(m => (m.subject || '').includes(kw) && !seen.has(m.mailSN))) {
+        seen.add(m.mailSN);
+        const x = await fetch('/json/read/?mailSN=' + m.mailSN + '&markRead=true', { method: 'POST', credentials: 'include' });
+        const d = await x.json(); const mi = d.mailInfo || {};
+        out.push({ mailSN: m.mailSN, time: m.receivedTime || m.sentTime,
+                   body: (mi.body || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim() });
+      }
+    }
     return out;
   }, KW);
   fs.writeFileSync(path.join(OUT, NAME + '.json'), JSON.stringify(mails, null, 1), { mode: 0o600 });
