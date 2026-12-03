@@ -5,6 +5,8 @@ $log = "$HOME\.config\ledger\daily.log"
 # 윈도우 기본 인코딩(cp949)으로 한글 json/출력이 깨지지 않게
 $env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)  # claude 출력(UTF-8)을 daily.log에 그대로
+# 무인 실행용 장기 토큰 (claude setup-token, 사용자 환경변수, 2026-12-03 설정, 1년)
+if (-not $env:CLAUDE_CODE_OAUTH_TOKEN) { $env:CLAUDE_CODE_OAUTH_TOKEN = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_OAUTH_TOKEN', 'User') }
 if (-not $env:ASIDE_CDP) { $env:ASIDE_CDP = "http://127.0.0.1:9222" }
 # 하루 한 번만. 05:15에 PC가 절전(모던 스탠바이)이면 실행을 놓친다 (2026-11-29 누락)
 # → 작업 스케줄러에 로그온·잠금해제 트리거도 걸어 두고, 오늘 이미 돌았으면 여기서 끝낸다
