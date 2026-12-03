@@ -31,7 +31,10 @@ if ($rc -eq 10) {
   "---- Claude (새 건 분류) $(Get-Date -Format 'HH:mm:ss')" | Out-File -Append -Encoding utf8 $log
   $prompt = Get-Content -Raw -Encoding UTF8 "windows\routine_prompt.txt"
   # 사용자 PC에서 무인 실행 → 이 저장소 작업에 필요한 도구만 허용. 분류는 가벼운 일이라 sonnet.
-  $out = claude -p $prompt --model sonnet --add-dir $web --allowedTools "Bash,Read,Edit,Write,Glob,Grep" 2>&1 | Out-String
+  # 경고(로그인 만료 예고 등)는 stderr → 텔레그램엔 안 보내고 로그에만 (2026-12-03)
+  $errf = "$HOME\.config\ledger\claude_err.txt"
+  $out = claude -p $prompt --model sonnet --add-dir $web --allowedTools "Bash,Read,Edit,Write,Glob,Grep" 2>$errf | Out-String
+  if (Test-Path $errf) { Get-Content $errf | Out-File -Append -Encoding utf8 $log }
   $out | Out-File -Append -Encoding utf8 $log
   # Claude가 tg.py를 안 부르는 일이 있어(2026-11-22 확인) 보고는 스크립트가 직접 보낸다
   # 텔레그램은 보고만. 질문은 세션에서 묻는다 (사용자 지시 2026-11-17, 2026-11-30 재지시: Claude가 질문을 보고에 넣음)
