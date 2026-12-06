@@ -186,8 +186,11 @@ async function history() {
   });
   let listReq = null;
   p.on('request', r => { if (/paymoneyList/.test(r.url())) listReq = { url: r.url(), method: r.method(), body: r.postData(), headers: r.headers() }; });
+  // 6초 고정 대기로는 내역 응답이 늦을 때 놓친다 (2026-12-06: '로딩중'인 채로 저장 → 수집 전체 중단)
+  const got = p.waitForResponse(r => /paymoneyList/.test(r.url()), { timeout: 30000 }).catch(() => null);
   await p.goto(HISTORY, { waitUntil: 'load' });
-  await p.waitForTimeout(6000);
+  if (!/nidlogin/.test(p.url())) await got;
+  await p.waitForTimeout(3000);
   if (process.env.MONEY_PAGES && listReq) {  // node naver.js history (MONEY_PAGES=4) -> money_all.json
     console.log('REQ', listReq.method, listReq.body);
     const all = [];
