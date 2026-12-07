@@ -30,23 +30,29 @@ python collect.py 2>&1 | Out-File -Append -Encoding utf8 $log
 $rc = $LASTEXITCODE
 $web = Join-Path (Split-Path (Get-Location) -Parent) "ledger-web"
 if ($rc -eq 10) {
-  "---- Claude (새 건 분류) $(Get-Date -Format 'HH:mm:ss')" | Out-File -Append -Encoding utf8 $log
+  "---- Antigravity (새 건 분류) $(Get-Date -Format 'HH:mm:ss')" | Out-File -Append -Encoding utf8 $log
   $prompt = Get-Content -Raw -Encoding UTF8 "windows\routine_prompt.txt"
-  # 사용자 PC에서 무인 실행 → 이 저장소 작업에 필요한 도구만 허용. 분류는 가벼운 일이라 sonnet.
+  # 사용자 PC에서 무인 실행 → Antigravity CLI(agy) stdin 파이프 모드 (2026-12-08 전환; PowerShell 5.1 따옴표 분할 방지)
   # 경고(로그인 만료 예고 등)는 stderr → 텔레그램엔 안 보내고 로그에만 (2026-12-03)
+  [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
+  $OutputEncoding          = [Text.UTF8Encoding]::new($false)
   $errf = "$HOME\.config\ledger\claude_err.txt"
-  $out = claude -p $prompt --model sonnet --add-dir $web --allowedTools "Bash,Read,Edit,Write,Glob,Grep" 2>$errf | Out-String
+  $agy = "$env:LOCALAPPDATA\agy\bin\agy.exe"
+  $out = ($prompt | & $agy --add-dir $web --dangerously-skip-permissions --print-timeout 5m 2>$errf) | Out-String
+  $agyRc = $LASTEXITCODE
+  # (원래 Claude 실행 줄 — 되돌릴 수 있게 주석 보존)
+  # $out = claude -p $prompt --model sonnet --add-dir $web --allowedTools "Bash,Read,Edit,Write,Glob,Grep" 2>$errf | Out-String
   if (Test-Path $errf) { Get-Content $errf | Out-File -Append -Encoding utf8 $log }
   $out | Out-File -Append -Encoding utf8 $log
-  # Claude가 tg.py를 안 부르는 일이 있어(2026-11-22 확인) 보고는 스크립트가 직접 보낸다
-  # 텔레그램은 보고만. 질문은 세션에서 묻는다 (사용자 지시 2026-11-17, 2026-11-30 재지시: Claude가 질문을 보고에 넣음)
+  # 보고는 스크립트가 직접 보낸다
+  # 텔레그램은 보고만. 질문은 세션에서 묻는다 (사용자 지시 2026-11-17, 2026-11-30 재지시)
   # → 질문·표·물음표 줄은 빼고, 질문 건수만 스크립트가 붙인다
   $lines = $out -split "`r?`n" | ? { $_.Trim() -and $_ -notmatch '질문|\?|^\s*\|' } | Select-Object -First 15
   $nq = @(python collect.py questions 2>$null | ? { $_ -like '- *' }).Count
   $msg = "가계부 새벽 수집 완료`n" + ($lines -join "`n")
-  if ($nq -gt 0) { $msg += "`n(확인할 것 $nq건은 Claude 세션에서 물어볼게요)" }
+  if ($nq -gt 0) { $msg += "`n(확인할 것 ${nq}건은 Antigravity 세션에서 물어볼게요)" }
   if ($msg.Length -gt 3500) { $msg = $msg.Substring(0, 3500) + " …" }
-  if ($LASTEXITCODE -ne 0 -or -not $out.Trim()) { $msg = "가계부 새벽 수집: Claude 분류 단계 실패 - daily.log 확인 필요`n" + $out.Trim() }
+  if ($agyRc -ne 0 -or -not $out.Trim()) { $msg = "가계부 새벽 수집: 분류 단계 실패 - daily.log 확인 필요`n" + $out.Trim() }
   $mf = "$HOME\.config\ledger\tg_msg.txt"
   [IO.File]::WriteAllText($mf, $msg, [Text.UTF8Encoding]::new($false))
   python tg.py --file $mf 2>&1 | Out-File -Append -Encoding utf8 $log
