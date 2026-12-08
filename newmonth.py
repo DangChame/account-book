@@ -4,7 +4,7 @@
 규칙
 - A열 날짜를 새 달 1일~말일로 바꾼다.
 - 3~34행 B~AL 칸(P열 수식 제외)은 비운다. 단
-  - 회색(테마6) 고정지출 칸은 유지. '○월관리비' → 전달 월로 바꾸고 금액은 '?'.
+  - 회색(테마6) 고정지출 칸은 유지. '○월관리비' → 전달 월로 바꾸고 금액은 이전 달 금액을 그대로 유지(확정 시 수정).
   - 사유에 '(n/m)' 할부 표기가 있고 n<m 이면 회차를 n+1로 올리고 금액과 함께 유지. n==m 이면 끝난 할부라 비운다.
 - I37/I38 포인트 누적은 0으로 초기화.
 - 35행 이후 합계 수식/수입 칸은 그대로 복사.
@@ -125,11 +125,7 @@ def repl(m):
     if s and int(s) in gray_style:
         txt = cell_text(m.group(0)) or ""
         if "관리비" in txt:
-            return text_cell(ref, s, re.sub(r"\d+월관리비", f"{prev_month_label}관리비", txt))
-        # 관리비 금액 칸 → '?'
-        right = cells.get((__import__("openpyxl").utils.get_column_letter(col_idx(col) + 1), row))
-        if right is not None and "관리비" in (cell_text(right.group(0)) or ""):
-            return text_cell(ref, s, "?")
+            return text_cell(ref, s, re.sub(r"\d+월관리비(?:\([^)]*\))?", f"{prev_month_label}관리비", txt))
         return m.group(0)
     return empty(ref, s)
 
